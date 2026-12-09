@@ -153,6 +153,7 @@ describe("/headroom compaction commands", () => {
                     }
                     if (url.pathname !== "/v1/compress") return new Response("not found", { status: 404 });
                     const body = await request.json();
+                    if (body.config?.mode !== "ccr") return new Response("missing ccr mode", { status: 400 });
                     const messages = body.messages.map((message, index) =>
                         index === body.messages.length - 1
                             ? { ...message, content: "[245 items compressed to 17. Retrieve more: hash=0123456789abcdef01234567]" }
@@ -232,9 +233,11 @@ describe("/headroom compaction commands", () => {
           },
           setSessionName() {},
         });
-        await withSession({ reload: async () => {
-          reloads.push(true);
-        } });
+        await withSession({
+          reload: async () => {
+            reloads.push(true);
+          },
+        });
         return { cancelled: false };
       },
     });

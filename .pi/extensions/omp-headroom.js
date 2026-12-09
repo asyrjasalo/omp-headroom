@@ -8219,8 +8219,13 @@ function isHeadroomTestSurface(surface) {
   return HEADROOM_TEST_SURFACES.includes(String(surface || "").trim().toLowerCase());
 }
 function headroomTestToolContent() {
-  return Array.from({ length: 200 }, (_, index) => `build ${index}: module=src/index.ts status=completed checksum=abcdef1234567890 decisions=preserve-retrieval-contract`).join(`
-`);
+  const lines = Array.from({ length: 300 }, (_, index) => {
+    const minute = String(index % 60).padStart(2, "0");
+    return `2026-01-01T00:${minute}:00 INFO [worker-${index % 8}] src/service.ts:${100 + index} request id=req_${1000 + index} handled in ${index}ms status=200 retry=0 queue_depth=${index % 7}`;
+  });
+  return `${lines.join(`
+`)}
+`;
 }
 async function runHeadroomCompression(content, ctx, state, host = "omp") {
   await ensureProxy(ctx, state, 1e4, host);
@@ -8370,6 +8375,7 @@ async function compressOpenAiMessages(messages, model, tokenBudget, timeoutMs, s
     messages,
     model,
     config: {
+      mode: "ccr",
       compress_user_messages: false,
       protect_recent: targeted ? 0 : 2,
       protect_analysis_context: !targeted
