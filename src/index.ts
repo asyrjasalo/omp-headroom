@@ -928,7 +928,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host: Host =
     .trim()
     .toLowerCase();
   if (!isHeadroomTestSurface(selected)) return undefined;
-  if (typeof ctx?.newSession !== "function" || typeof ctx?.reload !== "function") return false;
+  if (typeof ctx?.newSession !== "function") return false;
 
   let toolTranscript: HeadroomToolTranscript | undefined;
   if (selected === "tool") {
@@ -959,12 +959,14 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host: Host =
         seedHeadroomCompactionTranscript(sessionManager);
       }
     },
+    withSession: async (sessionCtx) => {
+      // Reload removes OMP's generic "New session started" line and replays the
+      // native fixture entries through the standard transcript renderer.
+      await sessionCtx.reload();
+    },
   });
   if (result?.cancelled) return false;
 
-  // Reload removes OMP's generic "New session started" line and replays the
-  // native fixture entries through the standard transcript renderer.
-  await ctx.reload();
   return true;
 }
 

@@ -218,8 +218,9 @@ describe("/headroom compaction commands", () => {
     const { command } = installExtension();
     const messages = [];
     const compactions = [];
+    const reloads = [];
     const ctx = makeCommandContext(async () => {}, {
-      newSession: async ({ setup }) => {
+      newSession: async ({ setup, withSession }) => {
         await setup({
           appendMessage(message) {
             messages.push(message);
@@ -231,6 +232,9 @@ describe("/headroom compaction commands", () => {
           },
           setSessionName() {},
         });
+        await withSession({ reload: async () => {
+          reloads.push(true);
+        } });
         return { cancelled: false };
       },
     });
@@ -253,6 +257,7 @@ describe("/headroom compaction commands", () => {
     ]);
     expect(ctx.previews).toHaveLength(0);
     expect(ctx.notifications).toHaveLength(0);
+    expect(reloads).toHaveLength(1);
   });
   test("compact connects OMP compaction, CCR persistence, and its completion notice", () => {
     const root = mkdtempSync(join(tmpdir(), "headroom-compact-"));

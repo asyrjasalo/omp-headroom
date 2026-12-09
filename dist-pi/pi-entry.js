@@ -8302,7 +8302,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp"
   const selected = String(surface || "").trim().toLowerCase();
   if (!isHeadroomTestSurface(selected))
     return;
-  if (typeof ctx?.newSession !== "function" || typeof ctx?.reload !== "function")
+  if (typeof ctx?.newSession !== "function")
     return false;
   let toolTranscript;
   if (selected === "tool") {
@@ -8327,11 +8327,13 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp"
       } else {
         seedHeadroomCompactionTranscript(sessionManager);
       }
+    },
+    withSession: async (sessionCtx) => {
+      await sessionCtx.reload();
     }
   });
   if (result?.cancelled)
     return false;
-  await ctx.reload();
   return true;
 }
 async function runHeadroomCompaction(ctx, state) {
