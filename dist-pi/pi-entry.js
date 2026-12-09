@@ -7525,7 +7525,28 @@ async function retrieveViaProxy(proxyUrl, hash, query, signal, timeoutMs) {
     return { error: String(error), hash };
   }
 }
-function stringifyRetrieveResult(data, hash, fallback = false) {
+var RETRIEVE_QUERY_MAX_LINES = 200;
+function filterByQuery(body, query) {
+  const needle = query?.trim().toLowerCase();
+  if (!needle)
+    return body;
+  const lines = body.split(`
+`);
+  const hits = [];
+  for (let i = 0;i < lines.length; i++) {
+    if (lines[i].toLowerCase().includes(needle))
+      hits.push(`${i + 1}: ${lines[i]}`);
+  }
+  if (hits.length === 0) {
+    return `[no lines match "${query}" in ${lines.length} lines; call again without query for the full original]`;
+  }
+  const shown = hits.slice(0, RETRIEVE_QUERY_MAX_LINES);
+  const prefix = hits.length > RETRIEVE_QUERY_MAX_LINES ? `[showing ${RETRIEVE_QUERY_MAX_LINES} of ${hits.length} matching lines]
+` : "";
+  return `${prefix}${shown.join(`
+`)}`;
+}
+function stringifyRetrieveResult(data, hash, fallback = false, query) {
   let body;
   if (!isRecord(data))
     body = String(data);
@@ -7535,6 +7556,7 @@ function stringifyRetrieveResult(data, hash, fallback = false) {
     body = JSON.stringify(data.results, null, 2);
   else
     body = JSON.stringify(data, null, 2);
+  body = filterByQuery(body, query);
   const note = fallback ? "; local fallback (full original)" : "";
   return `${RETRIEVED_MARKER}hash=${hash || "?"}${note}; original content — do not re-compress]
 ${body}`;
@@ -9421,7 +9443,12 @@ function headroomExtension(pi) {
         state.ccrHashes += 1;
         refreshStatsAndRender(ctx, state, host);
         return {
-          content: [{ type: "text", text: stringifyRetrieveResult(data, params.hash, fallback) }],
+          content: [
+            {
+              type: "text",
+              text: stringifyRetrieveResult(data, params.hash, fallback, params.query)
+            }
+          ],
           isError: !!data.error,
           details: data
         };
@@ -9499,7 +9526,7 @@ function headroomExtension(pi) {
             content: [
               {
                 type: "text",
-                text: stringifyRetrieveResult(data, String(params.hash || ""), fallback)
+                text: stringifyRetrieveResult(data, String(params.hash || ""), fallback, typeof params.query === "string" ? params.query : undefined)
               }
             ],
             isError: !!data.error,

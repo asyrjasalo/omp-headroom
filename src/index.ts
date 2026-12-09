@@ -2358,7 +2358,12 @@ export default function headroomExtension(pi: ExtensionAPI) {
         state.ccrHashes += 1;
         refreshStatsAndRender(ctx, state, host);
         return {
-          content: [{ type: "text", text: stringifyRetrieveResult(data, params.hash, fallback) }],
+          content: [
+            {
+              type: "text",
+              text: stringifyRetrieveResult(data, params.hash, fallback, params.query),
+            },
+          ],
           isError: !!data.error,
           details: data,
         };
@@ -2464,7 +2469,12 @@ export default function headroomExtension(pi: ExtensionAPI) {
             content: [
               {
                 type: "text",
-                text: stringifyRetrieveResult(data, String(params.hash || ""), fallback),
+                text: stringifyRetrieveResult(
+                  data,
+                  String(params.hash || ""),
+                  fallback,
+                  typeof params.query === "string" ? params.query : undefined,
+                ),
               },
             ],
             isError: !!data.error,
