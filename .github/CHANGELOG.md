@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.5 — 2026-09-04
+## 0.1.5 — 2026-12-09
 
 ### Added
 
@@ -27,6 +27,8 @@
 - Project-local `.pi/settings.json` gets a `packages` filter entry that disables `git:github.com/asyrjasalo/omp-headroom` (`extensions: []`, `skills: []`, `prompts: []`, `themes: []`). Project-scope settings win over the user's global git-installed copy, so the project-local `.pi/extensions/omp-headroom.js` mirror loads alone. Tool/flag names (`headroom_*`, `--headroom`) are unchanged across hosts.
 - `peerDependencies` drops `@earendil-works/pi-coding-agent` (kept only in `devDependencies` for typechecking `src/pi-entry.ts`). The shipped `dist-pi/pi-entry.js` bundle is self-contained (`node:` builtins only), so Pi never resolves the package at runtime; and Pi's git installer runs `npm install --omit=dev`, which resolves the remaining peer range against the lockfile and installs nothing. OMP (bun) auto-installs peers, and `@oh-my-pi/pi-coding-agent` remains a peer for it.
 - Test suite is now hermetic: `tests/setup-env.mjs` (preloaded via `bunfig.toml` `[test] preload`) forces `OMP_HEADROOM_WIDGET=1`, so the 94 tests no longer read the user's live `~/.omp/agent/headroom.yml` (a `widget: false` there broke 4 widget assertions).
+- Test suite no longer reads the user's `headroom.yml` either: `tests/setup-env.mjs` also forces `OMP_HEADROOM_SESSION_COMPACTION=1`, so the archive projection tests pass with `session_archive: false` on the machine.
+- The Pi bundle (`dist-pi/pi-entry.js`) is no longer committed; `bun run build:pi` builds it on demand and refreshes the project-local `.pi/extensions/omp-headroom.js` mirror. Pi installs ship no postinstall scripts.
 
 ### Notes
 
@@ -36,6 +38,15 @@
 ### Added
 
 - **Host-isolated config paths.** OMP loads only `~/.omp/agent/headroom.yml`; Pi loads only `~/.pi/agent/headroom.yml`. Neither falls back to the other's file. New `src/host-stamp.ts` (imported first by `src/pi-entry.ts`) sets `globalThis[HEADROOM_HOST] = "pi"` during module load; `src/config.ts` reads that tag and resolves `HEADROOM_CONFIG_PATH` accordingly. OMP never imports the stamp, so its tag stays unset and it picks the OMP path. `/headroom config get|set|unset` and `saveHeadroomConfigKey` write back to whichever path resolved at startup, so per-key edits stay within the active host's file. `OMP_HEADROOM_*` env vars work for both hosts.
+
+- **`~/.pi/agent/headroom.yml` is parsed under Node.** `src/config.ts` used a Bun-only YAML parser; under Pi (Node) the file loaded as empty and every setting silently fell back to defaults. Both runtimes now read the same file.
+
+### Fixed
+
+- **`/headroom test compaction` crashed Pi with `TypeError: undefined is not an object (evaluating 'usage.cost.total')`.** The fixture passed OMP's 7-argument `appendCompaction(summary, shortSummary, firstKeptEntryId, tokensBefore, details, fromExtension, preserveData)` to Pi's 5-argument `appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromHook, usage)`, so the `fromHook` boolean landed in `usage`. The fixture now branches on the host tag: Pi gets its argument order and reloads through `newSession({ withSession })` (Pi invalidates the old `ctx` after a session switch); OMP keeps the original 7-argument call and `ctx.reload()`.
+- **`/headroom test tool` reported "proxy returned no shorter retrievable Headroom result".** Two causes: headroom-ai 0.45.0 defaults `/v1/compress` to marker-free output, so no `ccr_hashes` came back and nothing was retrievable; the extension now sends `config.mode: "ccr"` (this affected every Headroom tool compression, CCR archive was silently off). And the fixture's terse build lines never compressed (`ratio_too_high`); the fixture now emits 300 structured log lines that compress to a real CCR hash.
+- **A session created by `/headroom test tool` could not be resumed in OMP** (`SessionModelRestoreError: Could not restore model openai/headroom-fixture`). The seeded assistant turn carried a fake `provider`/`model`; it now copies them from the active `ctx.model`.
+- Dependency bumps: minimatch 11.0.10, undici, zod, adm-zip 0.6.1, sharp 0.35.5, `@xmldom/xmldom` 0.8.15, browserslist 4.28.7+ (GHSA-73wf-gq98-2v4g, GHSA-c83g-rgw3-j3cx), cross-spawn pinned.
 
 ## 0.1.4 — 2026-07-27
 
