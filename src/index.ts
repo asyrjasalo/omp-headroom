@@ -909,16 +909,28 @@ function seedHeadroomToolTranscript(sessionManager, source, compressed, details)
   });
 }
 
-function seedHeadroomCompactionTranscript(sessionManager) {
+function seedHeadroomCompactionTranscript(sessionManager, host: Host) {
   const firstKeptEntryId = sessionManager.appendMessage({
     role: "user",
     content: [{ type: "text", text: "Continue from the compacted conversation." }],
     timestamp: HEADROOM_TEST_TIMESTAMP,
   });
+  const summary =
+    "Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.";
+  if (host === "pi") {
+    sessionManager.appendCompaction(summary, firstKeptEntryId, 245_000, {
+      headroomCcrHash: HEADROOM_TEST_HASH,
+      headroomArchived: true,
+    });
+    return;
+  }
   sessionManager.appendCompaction(
-    "Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.",
+    summary,
+    "Headroom test fixture: native OMP compaction card.",
     firstKeptEntryId,
     245_000,
+    undefined,
+    true,
     { headroomCcrHash: HEADROOM_TEST_HASH, headroomArchived: true },
   );
 }
@@ -928,7 +940,8 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host: Host =
     .trim()
     .toLowerCase();
   if (!isHeadroomTestSurface(selected)) return undefined;
-  if (typeof ctx?.newSession !== "function") return false;
+  if (typeof ctx?.newSession !== "function" || (host !== "pi" && typeof ctx?.reload !== "function"))
+    return false;
 
   let toolTranscript: HeadroomToolTranscript | undefined;
   if (selected === "tool") {
@@ -956,17 +969,23 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host: Host =
           toolTranscript.details,
         );
       } else {
-        seedHeadroomCompactionTranscript(sessionManager);
+        seedHeadroomCompactionTranscript(sessionManager, host);
       }
     },
-    withSession: async (sessionCtx) => {
-      // Reload removes OMP's generic "New session started" line and replays the
-      // native fixture entries through the standard transcript renderer.
-      await sessionCtx.reload();
-    },
+    ...(host === "pi"
+      ? {
+          withSession: async (sessionCtx) => {
+            // Reload removes the generic "New session started" line and replays
+            // the native fixture entries through the standard transcript renderer.
+            await sessionCtx.reload();
+          },
+        }
+      : {}),
   });
   if (result?.cancelled) return false;
 
+  // OMP keeps the command ctx valid across session replacement; Pi does not.
+  if (host !== "pi") await ctx.reload();
   return true;
 }
 
@@ -2568,7 +2587,7 @@ export default function headroomExtension(pi: ExtensionAPI) {
           }
         }
       } else if (action === "test") {
-        const created = await createHeadroomTranscriptFixture(ctx, state, sub);
+        const created = await createHeadroomTranscriptFixture(ctx, state, sub, host);
         if (created === undefined) {
           ctx.ui.notify(
             `Unknown Headroom test "${sub || "(empty)"}". Available: ${HEADROOM_TEST_SURFACES.join(", ")}.`,

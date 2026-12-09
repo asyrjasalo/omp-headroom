@@ -48,8 +48,11 @@
     "scan": "bun .scripts/scan-leaks.mjs",
     "verify": "bun run check && bun run typecheck && bun run test && bun run scan"
   },
+  "lint-staged": {
+    "{src,tests,.scripts}/**/*.{js,mjs,ts,json}": "biome check --write"
+  },
   "simple-git-hooks": {
-    "pre-commit": "git diff --name-only -z --cached --diff-filter=ACM | xargs -0 bunx biome check --write && git diff --name-only -z --cached --diff-filter=ACM | xargs -0 git add && bun run typecheck"
+    "pre-commit": "bunx lint-staged && bun run typecheck"
   },
   "peerDependencies": {
     "@oh-my-pi/pi-coding-agent": "^16.4.4 || ^17.0.0"

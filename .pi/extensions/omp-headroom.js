@@ -6087,13 +6087,13 @@ function parseFlatYaml(text) {
 function searchComment(value) {
   let quote = null;
   for (let i = 0;i < value.length; i++) {
-    const ch = value[i];
+    const ch = value.charAt(i);
     if (quote) {
-      if (ch === quote && value[i - 1] !== "\\")
+      if (ch === quote && value.charAt(i - 1) !== "\\")
         quote = null;
     } else if (ch === '"' || ch === "'") {
       quote = ch;
-    } else if (ch === "#" && (i === 0 || /\s/.test(value[i - 1]))) {
+    } else if (ch === "#" && (i === 0 || /\s/.test(value.charAt(i - 1)))) {
       return i;
     }
   }
@@ -6101,8 +6101,8 @@ function searchComment(value) {
 }
 function parseScalar(value) {
   if (value.length >= 2) {
-    const first = value[0];
-    const last = value[value.length - 1];
+    const first = value.at(0);
+    const last = value.at(-1);
     if (first === '"' && last === '"' || first === "'" && last === "'") {
       return value.slice(1, -1);
     }
@@ -8295,19 +8295,27 @@ function seedHeadroomToolTranscript(sessionManager, source, compressed, details)
     timestamp: HEADROOM_TEST_TIMESTAMP + 1
   });
 }
-function seedHeadroomCompactionTranscript(sessionManager) {
+function seedHeadroomCompactionTranscript(sessionManager, host) {
   const firstKeptEntryId = sessionManager.appendMessage({
     role: "user",
     content: [{ type: "text", text: "Continue from the compacted conversation." }],
     timestamp: HEADROOM_TEST_TIMESTAMP
   });
-  sessionManager.appendCompaction("Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.", firstKeptEntryId, 245000, { headroomCcrHash: HEADROOM_TEST_HASH, headroomArchived: true });
+  const summary = "Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.";
+  if (host === "pi") {
+    sessionManager.appendCompaction(summary, firstKeptEntryId, 245000, {
+      headroomCcrHash: HEADROOM_TEST_HASH,
+      headroomArchived: true
+    });
+    return;
+  }
+  sessionManager.appendCompaction(summary, "Headroom test fixture: native OMP compaction card.", firstKeptEntryId, 245000, undefined, true, { headroomCcrHash: HEADROOM_TEST_HASH, headroomArchived: true });
 }
 async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp") {
   const selected = String(surface || "").trim().toLowerCase();
   if (!isHeadroomTestSurface(selected))
     return;
-  if (typeof ctx?.newSession !== "function")
+  if (typeof ctx?.newSession !== "function" || host !== "pi" && typeof ctx?.reload !== "function")
     return false;
   let toolTranscript;
   if (selected === "tool") {
@@ -8330,15 +8338,19 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp"
           throw new Error("Headroom tool fixture was not initialized");
         seedHeadroomToolTranscript(sessionManager, toolTranscript.source, toolTranscript.compressed, toolTranscript.details);
       } else {
-        seedHeadroomCompactionTranscript(sessionManager);
+        seedHeadroomCompactionTranscript(sessionManager, host);
       }
     },
-    withSession: async (sessionCtx) => {
-      await sessionCtx.reload();
-    }
+    ...host === "pi" ? {
+      withSession: async (sessionCtx) => {
+        await sessionCtx.reload();
+      }
+    } : {}
   });
   if (result?.cancelled)
     return false;
+  if (host !== "pi")
+    await ctx.reload();
   return true;
 }
 async function runHeadroomCompaction(ctx, state) {
@@ -9575,7 +9587,7 @@ function headroomExtension(pi) {
           }
         }
       } else if (action === "test") {
-        const created = await createHeadroomTranscriptFixture(ctx, state, sub);
+        const created = await createHeadroomTranscriptFixture(ctx, state, sub, host);
         if (created === undefined) {
           ctx.ui.notify(`Unknown Headroom test "${sub || "(empty)"}". Available: ${HEADROOM_TEST_SURFACES.join(", ")}.`, "warn");
         } else if (created && typeof created === "object" && "error" in created) {

@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { HEADROOM_HOST } from "../src/host.ts";
 import headroomExtension, { normalizeCompressionResult } from "../src/index.ts";
 
 const fakeZod = new Proxy(function z() {}, {
@@ -10,10 +11,10 @@ const fakeZod = new Proxy(function z() {}, {
   apply: () => fakeZod,
 });
 
-function installExtension() {
+function installExtension(host) {
   const commands = new Map();
   const handlers = new Map();
-  headroomExtension({
+  const pi = {
     zod: fakeZod,
     setLabel() {},
     logger: { warn() {} },
@@ -25,7 +26,9 @@ function installExtension() {
       commands.set(name, spec);
     },
     registerFlag() {},
-  });
+  };
+  if (host) pi[HEADROOM_HOST] = host;
+  headroomExtension(pi);
   return {
     command: commands.get("headroom"),
     input: handlers.get("input"),
@@ -215,53 +218,79 @@ describe("/headroom compaction commands", () => {
     }
   });
 
-  test("seeds a native compaction entry without injecting Headroom markers into the summary", async () => {
-    const { command } = installExtension();
-    const messages = [];
-    const compactions = [];
-    const reloads = [];
-    const ctx = makeCommandContext(async () => {}, {
-      newSession: async ({ setup, withSession }) => {
-        await setup({
-          appendMessage(message) {
-            messages.push(message);
-            return `entry-${messages.length}`;
-          },
-          appendCompaction(...args) {
-            compactions.push(args);
-            return "compaction-entry";
-          },
-          setSessionName() {},
-        });
-        await withSession({
-          reload: async () => {
-            reloads.push(true);
-          },
-        });
-        return { cancelled: false };
-      },
-    });
-
-    await command.handler("test compaction", ctx);
-
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toEqual(expect.objectContaining({ role: "user" }));
-    expect(compactions).toHaveLength(1);
-    expect(compactions[0][0]).not.toContain("[Headroom CCR archive]");
-    expect(compactions[0][0]).not.toContain("Retrieve more: hash=");
-    expect(compactions).toEqual([
-      [
+  const COMPACTION_CASES = {
+    omp: {
+      spec: [
+        expect.stringContaining("Previous work was compacted"),
+        "Headroom test fixture: native OMP compaction card.",
+        "entry-1",
+        245_000,
+        undefined,
+        true,
+        { headroomCcrHash: "0123456789abcdef01234567", headroomArchived: true },
+      ],
+      withSessionReloads: 0,
+    },
+    pi: {
+      spec: [
         expect.stringContaining("Previous work was compacted"),
         "entry-1",
         245_000,
         { headroomCcrHash: "0123456789abcdef01234567", headroomArchived: true },
         undefined,
       ],
-    ]);
-    expect(ctx.previews).toHaveLength(0);
-    expect(ctx.notifications).toHaveLength(0);
-    expect(reloads).toHaveLength(1);
-  });
+      withSessionReloads: 1,
+    },
+  };
+
+  for (const [host, expected] of Object.entries(COMPACTION_CASES)) {
+    test(`seeds a native ${host} compaction entry without injecting Headroom markers into the summary`, async () => {
+      const { command } = installExtension(host);
+      const messages = [];
+      const compactions = [];
+      const reloads = [];
+      const ctx = makeCommandContext(async () => {}, {
+        newSession: async ({ setup, withSession }) => {
+          await setup({
+            appendMessage(message) {
+              messages.push(message);
+              return `entry-${messages.length}`;
+            },
+            appendCompaction(...args) {
+              compactions.push(args);
+              return "compaction-entry";
+            },
+            setSessionName() {},
+          });
+          await withSession?.({
+            reload: async () => {
+              reloads.push("withSession");
+            },
+          });
+          return { cancelled: false };
+        },
+        reload: async () => {
+          reloads.push("ctx");
+        },
+      });
+
+      await command.handler("test compaction", ctx);
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toEqual(expect.objectContaining({ role: "user" }));
+      expect(compactions[0][0]).not.toContain("[Headroom CCR archive]");
+      expect(compactions[0][0]).not.toContain("Retrieve more: hash=");
+      expect(compactions).toEqual([expected.spec]);
+      expect(ctx.previews).toHaveLength(0);
+      expect(ctx.notifications).toHaveLength(0);
+      expect(reloads.filter((where) => where === "withSession")).toHaveLength(
+        expected.withSessionReloads,
+      );
+      expect(reloads.filter((where) => where === "ctx")).toHaveLength(
+        1 - expected.withSessionReloads,
+      );
+    });
+  }
   test("compact connects OMP compaction, CCR persistence, and its completion notice", () => {
     const root = mkdtempSync(join(tmpdir(), "headroom-compact-"));
     const binPath = join(root, "venv", "bin", "headroom");

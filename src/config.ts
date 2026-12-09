@@ -78,12 +78,12 @@ export function parseFlatYaml(text: string): Record<string, unknown> {
 function searchComment(value: string): number {
   let quote: string | null = null;
   for (let i = 0; i < value.length; i++) {
-    const ch = value[i]!;
+    const ch = value.charAt(i);
     if (quote) {
-      if (ch === quote && value[i - 1] !== "\\") quote = null;
+      if (ch === quote && value.charAt(i - 1) !== "\\") quote = null;
     } else if (ch === '"' || ch === "'") {
       quote = ch;
-    } else if (ch === "#" && (i === 0 || /\s/.test(value[i - 1]!))) {
+    } else if (ch === "#" && (i === 0 || /\s/.test(value.charAt(i - 1)))) {
       return i;
     }
   }
@@ -92,8 +92,8 @@ function searchComment(value: string): number {
 
 function parseScalar(value: string): unknown {
   if (value.length >= 2) {
-    const first = value[0]!;
-    const last = value[value.length - 1]!;
+    const first = value.at(0);
+    const last = value.at(-1);
     if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
       return value.slice(1, -1);
     }
