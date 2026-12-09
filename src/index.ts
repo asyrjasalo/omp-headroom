@@ -942,6 +942,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host: Host =
   if (typeof ctx?.newSession !== "function" || (host !== "pi" && typeof ctx?.reload !== "function"))
     return false;
 
+  const model = ctx.model;
   let toolTranscript: HeadroomToolTranscript | undefined;
   if (selected === "tool") {
     const source = headroomTestToolContent();
@@ -963,7 +964,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host: Host =
         if (!toolTranscript) throw new Error("Headroom tool fixture was not initialized");
         seedHeadroomToolTranscript(
           sessionManager,
-          ctx.model,
+          model,
           toolTranscript.source,
           toolTranscript.compressed,
           toolTranscript.details,

@@ -175,6 +175,7 @@ describe("/headroom compaction commands", () => {
             const mod = await import(process.argv[2] + "/src/index.ts");
             const z = new Proxy(function(){}, { get: () => z, apply: () => z });
             const commands = new Map(), messages = [];
+            let replaced = false;
             mod.default({
                 zod: z, setLabel(){}, logger: { warn() {} }, on(){}, registerTool(){},
                 registerCommand(name, spec) { commands.set(name, spec); }, registerFlag(){},
@@ -182,10 +183,14 @@ describe("/headroom compaction commands", () => {
             const ctx = {
                 hasUI: true,
                 getContextUsage() { return { contextWindow: 128000, tokens: 0 }; },
-                model: { provider: "test-provider", id: "test-model" },
+                get model() {
+                    if (replaced) throw new Error("stale ctx: ctx.model read after newSession");
+                    return { provider: "test-provider", id: "test-model" };
+                },
                 sessionManager: { getSessionId() { return "test-session-tool"; } },
                 ui: { setWidget(){}, setStatus(){}, notify(message, level) { throw new Error(level + ": " + message); } },
                 async newSession({ setup }) {
+                    replaced = true;
                     await setup({
                         appendMessage(message) { messages.push(message); return "entry-" + messages.length; },
                         setSessionName(){},

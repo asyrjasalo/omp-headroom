@@ -8316,6 +8316,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp"
     return;
   if (typeof ctx?.newSession !== "function" || host !== "pi" && typeof ctx?.reload !== "function")
     return false;
+  const model = ctx.model;
   let toolTranscript;
   if (selected === "tool") {
     const source = headroomTestToolContent();
@@ -8335,7 +8336,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp"
       if (selected === "tool") {
         if (!toolTranscript)
           throw new Error("Headroom tool fixture was not initialized");
-        seedHeadroomToolTranscript(sessionManager, ctx.model, toolTranscript.source, toolTranscript.compressed, toolTranscript.details);
+        seedHeadroomToolTranscript(sessionManager, model, toolTranscript.source, toolTranscript.compressed, toolTranscript.details);
       } else {
         seedHeadroomCompactionTranscript(sessionManager, host);
       }
