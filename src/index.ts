@@ -917,11 +917,8 @@ function seedHeadroomCompactionTranscript(sessionManager) {
   });
   sessionManager.appendCompaction(
     "Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.",
-    "Headroom test fixture: native OMP compaction card.",
     firstKeptEntryId,
     245_000,
-    undefined,
-    true,
     { headroomCcrHash: HEADROOM_TEST_HASH, headroomArchived: true },
   );
 }

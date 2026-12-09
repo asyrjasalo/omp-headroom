@@ -8296,7 +8296,7 @@ function seedHeadroomCompactionTranscript(sessionManager) {
     content: [{ type: "text", text: "Continue from the compacted conversation." }],
     timestamp: HEADROOM_TEST_TIMESTAMP
   });
-  sessionManager.appendCompaction("Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.", "Headroom test fixture: native OMP compaction card.", firstKeptEntryId, 245000, undefined, true, { headroomCcrHash: HEADROOM_TEST_HASH, headroomArchived: true });
+  sessionManager.appendCompaction("Previous work was compacted. Preserve active decisions, file paths, identifiers, errors, constraints, and unresolved work.", firstKeptEntryId, 245000, { headroomCcrHash: HEADROOM_TEST_HASH, headroomArchived: true });
 }
 async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp") {
   const selected = String(surface || "").trim().toLowerCase();

@@ -242,6 +242,15 @@ describe("/headroom compaction commands", () => {
     expect(compactions).toHaveLength(1);
     expect(compactions[0][0]).not.toContain("[Headroom CCR archive]");
     expect(compactions[0][0]).not.toContain("Retrieve more: hash=");
+    expect(compactions).toEqual([
+      [
+        expect.stringContaining("Previous work was compacted"),
+        "entry-1",
+        245_000,
+        { headroomCcrHash: "0123456789abcdef01234567", headroomArchived: true },
+        undefined,
+      ],
+    ]);
     expect(ctx.previews).toHaveLength(0);
     expect(ctx.notifications).toHaveLength(0);
   });
