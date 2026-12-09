@@ -1,4 +1,4 @@
-name: Publish stable release
+name: Tagged release
 
 on:
   push:
@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write
   actions: read
   security-events: write
 
@@ -20,12 +19,10 @@ jobs:
       upload-sarif: false
       fail-on-vuln: true
 
-  publish:
-    name: Verify, publish, and release
+  release:
+    name: Verify and release
     needs: security
     runs-on: ubuntu-latest
-    # GitHub Environment "npm" holds the NPM_TOKEN secret.
-    environment: npm
     steps:
       - name: Checkout tagged source
         uses: actions/checkout@v4
@@ -88,17 +85,6 @@ jobs:
           omp plugin doctor
           env -u OMP_HEADROOM_BIN -u OMP_HEADROOM_MODULE bun .scripts/packed-plugin-smoke.mjs \
             "$RUNNER_TEMP/package/package" "$HOME"
-
-      - name: Setup Node with npm registry auth
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
-
-      - name: Publish npm release
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
 
       - name: Create release notes
         env:
