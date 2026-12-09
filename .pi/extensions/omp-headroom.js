@@ -8259,7 +8259,7 @@ async function runHeadroomCompression(content, ctx, state, host = "omp") {
     }
   };
 }
-function seedHeadroomToolTranscript(sessionManager, source, compressed, details) {
+function seedHeadroomToolTranscript(sessionManager, model, source, compressed, details) {
   const toolCallId = "headroom-test-compress";
   sessionManager.appendMessage({
     role: "assistant",
@@ -8271,9 +8271,8 @@ function seedHeadroomToolTranscript(sessionManager, source, compressed, details)
         arguments: { content: source }
       }
     ],
-    api: "openai-responses",
-    provider: "openai",
-    model: "headroom-fixture",
+    provider: model?.provider,
+    model: model?.id,
     usage: {
       input: 0,
       output: 0,
@@ -8336,7 +8335,7 @@ async function createHeadroomTranscriptFixture(ctx, state, surface, host = "omp"
       if (selected === "tool") {
         if (!toolTranscript)
           throw new Error("Headroom tool fixture was not initialized");
-        seedHeadroomToolTranscript(sessionManager, toolTranscript.source, toolTranscript.compressed, toolTranscript.details);
+        seedHeadroomToolTranscript(sessionManager, ctx.model, toolTranscript.source, toolTranscript.compressed, toolTranscript.details);
       } else {
         seedHeadroomCompactionTranscript(sessionManager, host);
       }

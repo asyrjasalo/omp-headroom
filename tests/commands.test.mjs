@@ -182,6 +182,7 @@ describe("/headroom compaction commands", () => {
             const ctx = {
                 hasUI: true,
                 getContextUsage() { return { contextWindow: 128000, tokens: 0 }; },
+                model: { provider: "test-provider", id: "test-model" },
                 sessionManager: { getSessionId() { return "test-session-tool"; } },
                 ui: { setWidget(){}, setStatus(){}, notify(message, level) { throw new Error(level + ": " + message); } },
                 async newSession({ setup }) {
@@ -197,6 +198,9 @@ describe("/headroom compaction commands", () => {
             await server.stop(true);
             if (messages.length !== 2) throw new Error("expected an assistant call and a tool result");
             if (messages[0].content?.[0]?.name !== "headroom_compress") throw new Error(JSON.stringify(messages[0]));
+            if (messages[0].provider !== "test-provider" || messages[0].model !== "test-model") {
+                throw new Error("fixture assistant message must keep the session model: " + JSON.stringify(messages[0]));
+            }
             if (messages[1].toolName !== "headroom_compress") throw new Error(JSON.stringify(messages[1]));
             const text = messages[1].content?.[0]?.text || "";
             if (!text.includes('Retrieve more: hash=0123456789abcdef01234567')) {
